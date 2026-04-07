@@ -19,6 +19,7 @@ class BinanceConfig:
     api_secret: str
     symbol: str
     quantity: str
+    leverage: int
     recv_window: int
     funding_rate_threshold: float
     funding_rate_cross_from: float
@@ -43,6 +44,7 @@ def load_config() -> BinanceConfig:
     api_secret = os.getenv("BINANCE_API_SECRET", "").strip()
     symbol = os.getenv("BINANCE_SYMBOL", "BTCUSDT").strip().upper()
     quantity = os.getenv("BINANCE_QUANTITY", "0.001").strip()
+    leverage = int(os.getenv("BINANCE_LEVERAGE", "1"))
     recv_window = int(os.getenv("BINANCE_RECV_WINDOW", "5000"))
 
     funding_rate_threshold = float(os.getenv("FUNDING_RATE_THRESHOLD", "-0.02"))
@@ -66,6 +68,7 @@ def load_config() -> BinanceConfig:
         api_secret=api_secret,
         symbol=symbol,
         quantity=quantity,
+        leverage=leverage,
         recv_window=recv_window,
         funding_rate_threshold=funding_rate_threshold,
         funding_rate_cross_from=funding_rate_cross_from,
@@ -212,6 +215,19 @@ class BinanceFuturesClient:
             signed=True,
         )
 
+    def set_leverage(self, symbol: str, leverage: int) -> Dict[str, Any]:
+        if leverage < 1:
+            raise RuntimeError(f"BINANCE_LEVERAGE는 1 이상이어야 합니다: {leverage}")
+        return self._request(
+            "POST",
+            "/fapi/v1/leverage",
+            params={
+                "symbol": symbol,
+                "leverage": leverage,
+            },
+            signed=True,
+        )
+
 
 def main() -> None:
     cfg = load_config()
@@ -243,6 +259,7 @@ def main() -> None:
                 "threshold": cfg.funding_rate_threshold,
                 "crossFrom": cfg.funding_rate_cross_from,
                 "crossTo": cfg.funding_rate_cross_to,
+                "leverage": cfg.leverage,
                 "dryRun": cfg.dry_run,
             },
             ensure_ascii=False,
@@ -277,6 +294,9 @@ def main() -> None:
         if pos_amt < 0:
             print(f"이미 숏 포지션 보유(positionAmt={pos_amt})라서 주문 스킵")
             return
+
+    lev_resp = client.set_leverage(cfg.symbol, cfg.leverage)
+    print(json.dumps({"setLeverage": lev_resp}, ensure_ascii=False))
 
     order_resp = client.place_market_short(cfg.symbol, cfg.quantity)
     print(json.dumps(order_resp, ensure_ascii=False))
