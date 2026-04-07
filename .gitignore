@@ -16,6 +16,10 @@ env/
 .env.*
 !.env.example
 
+# local runtime state
+.funding_state.json
+.funding_state.json.tmp
+
 # Packaging / build
 build/
 dist/
